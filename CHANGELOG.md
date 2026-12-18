@@ -1,0 +1,78 @@
+# Changelog
+
+[Français](CHANGELOG.fr.md)
+
+All notable changes to `phil/webmention-bundle` will be documented in this file.
+
+Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
+
+## 0.1.0-alpha - 2026-12-18
+
+### Added
+
+- Threads of replies: `SourcePage` reads the parent of an h-entry, its first `u-in-reply-to` that is neither the
+  target nor the page itself, kept as `Mention::$replyTo`; an entry that answers another page is a reply.
+  `Mentions::threadsFor()` gives the shown mentions as `MentionThread`s, rebuilt at each call, so that a reply received
+  before its parent joins it once the parent is shown; each mention appears once, even in a cycle.
+- `phil:webmention:purge` and `Retention`: the rejected and gone mentions erased once their last verification is older
+  than `retention_days` (30 by default), as the Quebec Law 25 asks; `MentionStore::purge()`,
+  `MentionStatus::isDiscarded()`, `Mention::settledAt()`.
+- `MentionHeld`, `MentionShown` and `MentionWithdrawn`, told by `Verifier` and `Mentions` through `MentionEvents` when a
+  change of status crosses a line.
+- With `phil/moderation-bundle` registered, the held mentions wait in its queue as the target `webmention`
+  (`MentionTarget`, `QueueHeldMention`); its decisions show or refuse them.
+- With `phil/comments-bundle` registered and `comments.subjects` naming a `CommentSubjects`, the shown replies become
+  comments of the page's resource (`RepliesAsComments`, `CommentLink`), a reply to a reply in its parent's thread,
+  moved there when the parent arrives after it, deleted when withdrawn; `MentionAuthors` names their authors.
+- The endpoint, route `phil_webmention_receive`: `source` and `target` form-encoded in 8 KiB at most, answered `202`,
+  `400`, `413`, `415` or `429` with `Retry-After`; `Receiver`, which checks the request — a public source, a target of
+  the `TargetPolicy`, two different pages — and keeps the mention due, a pair sent again made due again, up to
+  `max_due`; `AdvertiseListener`, which names the endpoint by a `Link` header on the HTML pages of `hosts`.
+- `Verifier` and `phil:webmention:verify`: each source read through `phil/safe-http` (public addresses, time, bytes and
+  redirects bounded); `410` makes the mention gone, another error keeps a verified mention and rejects a new one, a
+  source without a link to the target rejects it or makes it gone; `SourcePage` reads the links of HTML by PHP's HTML5
+  parser, and plain text, and the first h-entry for its kind (reply, like, repost, bookmark), its `p-author`, an
+  excerpt of 500 characters and its `dt-published`.
+- `Mention`, `MentionStatus`, `MentionKind`, `Author` and `Text`: a mention's transitions, a moderator's decision kept by
+  later verifications, every text of another site made safe and bounded, no photo kept; `MentionRefused` and
+  `InvalidStoredMention` under `WebmentionException`.
+- `ApprovalPolicy` with `TrustedSources` (`trusted_sources`, `approve_all`), `TargetPolicy` with `HostTargetPolicy`
+  (`hosts`), and `Mentions`: the mentions shown beside a page, those held, `decide()` and `forget()`.
+- `EndpointDiscovery` (the `Link` header, then the first `link` or `a` element, resolved against the address that
+  answered, public only), `LinkHeader`, and `Sender`: `send()`, `sendFor()` with the previous version of a content, and
+  `targets()`, bounded by `max_targets`.
+- `Domain\Contract\MentionStore`, with `DbalMentionStore` on one table (`MentionTables`, added to the schema the ORM
+  generates by `MentionSchemaListener`) and `InMemoryMentionStore`.
+- The configuration `hosts`, `trusted_sources`, `approve_all`, `max_due`, `max_targets`, `advertise`, `user_agent`,
+  `timeout`, `max_bytes`, `store` and `connection`.
+- The fuzz targets `webmention-link-header` and `webmention-source-page`.
+- The package skeleton: `composer.json`, `phil-dev.php` and `composer-dependency-analyser.php`.
+- The documentation in `doc/`, one file per topic, indexed by the README.
+- The Flex recipe in `recipe/0.1`: the bundle registered, `config/packages/phil_webmention.yaml` with its hosts
+  commented, and the route of the endpoint in `config/routes/phil_webmention.yaml`.
+- `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md`, each with its French twin beside it.
+
+### Changed
+
+- `Verifier` and `Mentions` take a `MentionEvents`, and `MentionStore` gains `purge()`: a store of an application
+  implements it.
+- Accepts `phil/safe-http` 0.4, the minor version its main branch opens, as well as 0.3.
+- Requires `phil/safe-http` 0.5 and `phil/url` 0.2, the minor versions published on 2026-12-15, and no earlier ones.
+- Accepts `phil/url` 0.3, the minor version its main branch opens, as well as 0.2.
+
+### Security
+
+- The approval policy now judges the address that answered too: a mention whose source redirects to another address is
+  approved at once only if the policy approves a mention sent from that address, so that a trusted domain redirecting
+  elsewhere no longer shows another site's words unmoderated (audit P-12).
+- A new mention is admitted in one operation that checks the queue and writes it: mentions sent at the same time can
+  no longer push the mentions due past `max_due` (audit P-99). `MentionStore::admit()` is new: a store of the
+  application implements it.
+- Requires `symfony/http-foundation`, `symfony/http-kernel` and `symfony/routing` 8.2.2: the security releases of
+  Symfony of 2026-12-16 fix the advisories on the earlier versions, which are no longer accepted. The advisories fixed:
+  `symfony/http-foundation` `CVE-2026-149603` (high), `CVE-2026-149628` (high), `CVE-2026-151726` (high),
+  `CVE-2026-149601`, `CVE-2026-149602`, `CVE-2026-149622`, `CVE-2026-151222` and `CVE-2026-150267`;
+  `symfony/http-kernel` `CVE-2026-149617` (high), `CVE-2026-149618`, `CVE-2026-149623`, `CVE-2026-149630`,
+  `CVE-2026-149636`, `CVE-2026-149646`, `CVE-2026-150097` and `CVE-2026-151743`; `symfony/routing` `CVE-2026-149619`,
+  `CVE-2026-149620` and `CVE-2026-149621`.
+
