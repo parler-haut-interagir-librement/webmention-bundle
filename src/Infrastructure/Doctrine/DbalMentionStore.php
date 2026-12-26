@@ -8,6 +8,8 @@ use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\Types;
 use Override;
 use Phil\Url\Url;
@@ -26,6 +28,18 @@ use Phil\WebmentionBundle\Domain\MentionStatus;
  */
 final readonly class DbalMentionStore implements MentionStore
 {
+    /**
+     * The advisory lock of the queue on PostgreSQL, a number of this bundle's own.
+     */
+    private const int QUEUE_LOCK = 7_741_082_550_316_029;
+
+    /**
+     * The one on MySQL and MariaDB, whose names are those of the whole server.
+     */
+    private const string QUEUE_LOCK_NAME = "CONCAT('phil_webmention.', SUBSTRING(SHA2(DATABASE(), 256), 1, 40))";
+
+    private const int QUEUE_LOCK_WAIT = 5;
+
     public function __construct(
         private Connection $connection,
     ) {
@@ -73,13 +87,32 @@ final readonly class DbalMentionStore implements MentionStore
             'due' => $mention->due ? 1 : 0,
             'received_at' => $mention->receivedAt,
             'mention' => json_encode($mention->toArray(), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE),
+            // A mention still due, saved by a moderator's decision, keeps its attempts.
+            ...($mention->due ? [] : ['attempts' => 0, 'attempted_at' => null]),
         ];
     }
 
     #[Override]
     public function due(int $limit): array
     {
-        return $this->mentions('SELECT mention FROM '.MentionTables::MENTIONS.' WHERE due = 1 ORDER BY received_at, id LIMIT '.$limit, []);
+        return $this->mentions('SELECT mention FROM '.MentionTables::MENTIONS.' WHERE due = 1 ORDER BY COALESCE(attempted_at, received_at), attempts, received_at, id LIMIT '.$limit, []);
+    }
+
+    #[Override]
+    public function attempt(string $id, DateTimeImmutable $now, DateTimeImmutable $expired): int
+    {
+        $started = $this->connection->executeStatement(
+            'UPDATE '.MentionTables::MENTIONS.' SET attempts = attempts + 1, attempted_at = ? WHERE id = ? AND (attempted_at IS NULL OR attempted_at <= ?)',
+            [$now, $id, $expired],
+            [Types::DATETIME_IMMUTABLE, ParameterType::STRING, Types::DATETIME_IMMUTABLE],
+        );
+        $attempts = $this->connection->fetchOne('SELECT attempts FROM '.MentionTables::MENTIONS.' WHERE id = ?', [$id]);
+
+        return match (true) {
+            !is_numeric($attempts) => 1,
+            0 === $started => 0,
+            default => (int) $attempts,
+        };
     }
 
     #[Override]
@@ -89,11 +122,44 @@ final readonly class DbalMentionStore implements MentionStore
     }
 
     /**
-     * One statement checks the queue and writes the mention: the count is a derived table, which MySQL and MariaDB
-     * materialize before writing the same table, and which their InnoDB locks against a concurrent admission.
+     * The admissions come one at a time, under an advisory lock of the database: two at once would each count the
+     * queue before the other's mention is committed. SQLite writes one statement at a time by itself. A lock MySQL does
+     * not give in time refuses the mention, as a full queue does.
      */
     #[Override]
     public function admit(Mention $mention, int $maxDue): bool
+    {
+        $platform = $this->connection->getDatabasePlatform();
+
+        if ($platform instanceof PostgreSQLPlatform) {
+            return $this->connection->transactional(function () use ($mention, $maxDue): bool {
+                $this->connection->executeStatement('SELECT pg_advisory_xact_lock('.self::QUEUE_LOCK.')');
+
+                return $this->admitWhileThereIsRoom($mention, $maxDue);
+            });
+        }
+
+        if (!$platform instanceof AbstractMySQLPlatform) {
+            return $this->admitWhileThereIsRoom($mention, $maxDue);
+        }
+
+        // A driver gives the number as an integer or as text.
+        if (!\in_array($this->connection->fetchOne('SELECT GET_LOCK('.self::QUEUE_LOCK_NAME.', '.self::QUEUE_LOCK_WAIT.')'), [1, '1'], true)) {
+            return false;
+        }
+
+        try {
+            return $this->admitWhileThereIsRoom($mention, $maxDue);
+        } finally {
+            $this->connection->fetchOne('SELECT RELEASE_LOCK('.self::QUEUE_LOCK_NAME.')');
+        }
+    }
+
+    /**
+     * One statement checks the queue and writes the mention: the count is a derived table, which MySQL and MariaDB
+     * materialize before writing the same table.
+     */
+    private function admitWhileThereIsRoom(Mention $mention, int $maxDue): bool
     {
         $columns = $this->row($mention);
         $row = ['id' => $mention->id, ...$columns];

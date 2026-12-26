@@ -28,7 +28,7 @@
         "ext-uri": "*",
         "doctrine/dbal": "^4.6",
         "doctrine/orm": "^3.8",
-        "phil/safe-http": "^0.5.1@dev",
+        "phil/safe-http": "^0.6@dev",
         "phil/url": "^0.2@dev || ^0.3@dev",
         "psr/clock": "^1.0",
         "psr/event-dispatcher": "^1.0",
@@ -41,9 +41,10 @@
         "symfony/routing": "^8.2.2"
     },
     "require-dev": {
+        "ext-pdo_sqlite": "*",
         "doctrine/doctrine-bundle": "^3.4",
-        "phil/comments-bundle": "^0.3@dev",
-        "phil/moderation-bundle": "^0.4@dev",
+        "phil/comments-bundle": "^0.4@dev",
+        "phil/moderation-bundle": "^0.5@dev",
         "phil/resource": "^0.1@dev",
         "phpunit/phpunit": "^13.4",
         "symfony/browser-kit": "^8.2.2",
@@ -70,7 +71,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     }
 }

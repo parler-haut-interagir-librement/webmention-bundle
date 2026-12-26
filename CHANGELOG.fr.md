@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=3249543b4a1c73a8bb8bbabe10db1ea67417e68034cc187abafcf69104710889 -->
+<!-- phil-dev source-sha256=dfcaf9e7258af486dc430e3086adce9d1534ee52b8d080dc5739d9b735dcc41d -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,38 @@
 Tous les changements notables de `phil/webmention-bundle` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.2.0-alpha - 2026-12-26
+
+Les [notes de mise à niveau](UPGRADE.fr.md) donnent les étapes.
+
+### Modifié
+
+- Les dépendances de développement prennent `phil/comments-bundle` 0.4 et `phil/moderation-bundle` 0.5, les versions
+  mineures qu'ouvrent leurs branches principales, et aucune plus ancienne.
+- Les dépendances de développement nomment `ext-pdo_sqlite`, que les tests du magasin emploient.
+
+### Sécurité
+
+- Une page dont l'arbre prendrait trop de mémoire ou de temps n'est plus analysée, comme `HtmlGuard` de `phil/safe-http`
+  0.6.0-alpha, maintenant exigé, le dit avant : une source est alors une source qui ne répond pas, une cible ne nomme
+  aucun point de réception par ses éléments, un contenu ne nomme aucune cible. N'importe qui pouvait envoyer une seule
+  mention depuis une page de 9 Kio, 250 éléments de mise en forme laissés ouverts avant 1 700 paragraphes, qui prenait
+  180 Mio : `phil:webmention:verify` en mourait à chaque passage, aucune mention suivante n'était vérifiée, et le point
+  de réception répondait `429` à tout le monde une fois la file pleine.
+- Une vérification qui tue son processus n'arrête plus la file : `MentionStore::attempt()` écrit qu'elle commence, avant
+  que la source soit lue. La mention passe derrière les autres et, après trois vérifications interrompues, elle est
+  rejetée, ou gardée telle quelle si elle a déjà été vérifiée, sans relire sa source. Une mention qu'un autre processus
+  vérifie depuis moins de 5 minutes lui est laissée.
+- Le plafond de la file, `max_due`, tient quand plusieurs mentions arrivent à la fois : `DbalMentionStore::admit()` prend
+  d'abord un verrou consultatif de la base, `pg_advisory_xact_lock` sur PostgreSQL, `GET_LOCK` sur MySQL et MariaDB. Sur
+  PostgreSQL, deux requêtes pouvaient chacune compter la file avant que l'autre soit validée, et un flot la dépassait. Un
+  verrou que MySQL ne donne pas en 5 secondes répond `429`, comme une file pleine.
+
+### Ajouté
+
+- Les colonnes `attempts` et `attempted_at` de `phil_webmention_mentions` : l'application génère leur migration.
+- `MentionStore::attempt()`, qu'un magasin de l'application implémente ; `UnreadablePage`, que lance `SourcePage::of()`.
 
 ## 0.1.0-alpha - 2026-12-18
 
@@ -79,4 +111,3 @@ Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://k
   `symfony/http-kernel` `CVE-2026-149617` (élevé), `CVE-2026-149618`, `CVE-2026-149623`, `CVE-2026-149630`,
   `CVE-2026-149636`, `CVE-2026-149646`, `CVE-2026-150097` et `CVE-2026-151743` ; `symfony/routing` `CVE-2026-149619`,
   `CVE-2026-149620` et `CVE-2026-149621`.
-

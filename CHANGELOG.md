@@ -6,6 +6,37 @@ All notable changes to `phil/webmention-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.2.0-alpha - 2026-12-26
+
+The [upgrade notes](UPGRADE.md) give the steps.
+
+### Changed
+
+- The development requirements take `phil/comments-bundle` 0.4 and `phil/moderation-bundle` 0.5, the minor versions
+  their main branches open, and no earlier ones.
+- The development requirements name `ext-pdo_sqlite`, which the tests of the store use.
+
+### Security
+
+- A page whose tree would take too much memory or time is no longer parsed, as `HtmlGuard` of `phil/safe-http`
+  0.6.0-alpha, now required, tells before: a source is then one that does not answer, a target names no endpoint by its
+  elements, a content names no target. Anyone could send one mention from a page of 9 KiB, 250 formatting elements left
+  open before 1,700 paragraphs, that took 180 MiB: `phil:webmention:verify` died on it at each run, no later mention was
+  verified, and the endpoint answered `429` to everyone once the queue was full.
+- A verification that kills its process no longer stops the queue: `MentionStore::attempt()` writes that it starts, before
+  the source is read. The mention passes behind the others, and after three interrupted verifications it is rejected, or
+  kept as it was when verified before, without reading its source again. A mention another process has been verifying
+  for less than 5 minutes is left to it.
+- The ceiling of the queue, `max_due`, holds when several mentions come at once: `DbalMentionStore::admit()` takes an
+  advisory lock of the database first, `pg_advisory_xact_lock` on PostgreSQL, `GET_LOCK` on MySQL and MariaDB. On
+  PostgreSQL, two requests could each count the queue before the other was committed, and a flood went past it. A
+  lock MySQL does not give within 5 seconds answers `429`, as a full queue does.
+
+### Added
+
+- The columns `attempts` and `attempted_at` of `phil_webmention_mentions`: the application generates their migration.
+- `MentionStore::attempt()`, which a store of the application implements; `UnreadablePage`, thrown by `SourcePage::of()`.
+
 ## 0.1.0-alpha - 2026-12-18
 
 ### Added
@@ -75,4 +106,3 @@ Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) princi
   `symfony/http-kernel` `CVE-2026-149617` (high), `CVE-2026-149618`, `CVE-2026-149623`, `CVE-2026-149630`,
   `CVE-2026-149636`, `CVE-2026-149646`, `CVE-2026-150097` and `CVE-2026-151743`; `symfony/routing` `CVE-2026-149619`,
   `CVE-2026-149620` and `CVE-2026-149621`.
-
