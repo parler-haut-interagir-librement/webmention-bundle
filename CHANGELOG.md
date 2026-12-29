@@ -6,6 +6,13 @@ All notable changes to `phil/webmention-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.2.1-alpha - 2026-12-29
+
+### Security
+
+- Refuses `phil/moderation-bundle` before 0.6.0-alpha when installed, where MySQL let a member out of the sandbox with
+  another; earlier versions are no longer accepted.
+
 ## 0.2.0-alpha - 2026-12-26
 
 The [upgrade notes](UPGRADE.md) give the steps.

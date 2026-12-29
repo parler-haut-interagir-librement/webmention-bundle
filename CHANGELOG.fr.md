@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=dfcaf9e7258af486dc430e3086adce9d1534ee52b8d080dc5739d9b735dcc41d -->
+<!-- phil-dev source-sha256=c07191fe56964568c037daedd19554ce866cecfb8590b5429f20dd138313a530 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,13 @@
 Tous les changements notables de `phil/webmention-bundle` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.2.1-alpha - 2026-12-29
+
+### Sécurité
+
+- Refuse `phil/moderation-bundle` avant la 0.6.0-alpha quand il est installé, où MySQL faisait sortir un membre du bac à
+  sable avec un autre ; les versions antérieures ne sont plus acceptées.
 
 ## 0.2.0-alpha - 2026-12-26
 
