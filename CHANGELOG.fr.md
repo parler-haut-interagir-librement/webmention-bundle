@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=c07191fe56964568c037daedd19554ce866cecfb8590b5429f20dd138313a530 -->
+<!-- phil-dev source-sha256=fe9c7a62d2ac06536e374cddbb13b1ced56c38bfdd49020480f5e3fd461efeaf -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,46 @@
 Tous les changements notables de `phil/webmention-bundle` seront consignés dans ce fichier.
 
 Les mises à jour devraient suivre les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.3.0-alpha - 2027-01-01
+
+Les [notes de mise à niveau](UPGRADE.fr.md) donnent les étapes.
+
+### Ajouté
+
+- Avec `phil/privacy-bundle` 0.6.4 ou plus récent, les mentions d'une personne font partie des demandes d'accès et
+  d'effacement, par l'adresse de ses pages : son nom, son adresse et son extrait restaient quoi qu'elle demande.
+  `MentionSubjects`, nommé dans `privacy.subjects`, donne les adresses d'un membre. Voir [Demandes d'accès et
+  d'effacement](doc/fr/privacy.md).
+
+### Sécurité
+
+- Une vérification ne défait plus ce qu'un modérateur a fait pendant la lecture de la source : la mention est relue,
+  verrouillée, avant d'être écrite. Refusée entre-temps, elle reste refusée ; effacée entre-temps, elle reste effacée,
+  alors que le nom de son auteur et son extrait revenaient. Une mention renvoyée à ce moment ne ramène plus non plus
+  l'ancienne copie.
+- Une mention refusée reste refusée quand sa source ne répond plus, est supprimée ou perd son lien : elle devenait
+  rejetée ou disparue, était purgée, et pouvait être montrée au retour du lien. Quand la page ne mène plus ici, seules
+  la source et la cible sont gardées.
+- Le commentaire d'une réponse retirée est supprimé même quand sa page ne prend plus de commentaires ; il restait en
+  ligne, et son lien se perdait. Une réponse dont le parent arrive n'est plus copiée deux fois quand la politique refuse
+  de la déplacer.
+
+- Une page source qui donne une date hors des années 1 à 9999, comme `0000-00-00`, ne casse plus la lecture de sa
+  mention, et avec elle les pages, la file et la purge qui la listent. Une mention gardée ainsi avant est lue sans date.
+
+### Corrigé
+
+- Sur MySQL et MariaDB, enregistrer une mention qui n'a pas changé, comme l'approuver deux fois, n'échoue plus sur une
+  clé en double.
+- Une réponse vérifiée dans le même passage que son parent garde le lien vers son nouveau commentaire.
+
+### Modifié
+
+- **Rupture** : un `MentionStore` de l'application ajoute `change()` et `after()` ; son `remove()` rend la mention
+  effacée, et son `admit()` rend due la mention telle qu'il la garde. `Verifier::verify()` n'ajoute plus une mention que
+  le magasin n'a pas.
+- Accepte `phil/comments-bundle` 0.5, la version mineure qu'ouvre sa branche principale, en plus de 0.4.
 
 ## 0.2.1-alpha - 2026-12-29
 
